@@ -1,212 +1,1068 @@
-# ShipTrack
+# 🚚 Logistics Shipment Tracking System
 
-ShipTrack is a full-stack logistics shipment tracking system. Customers can create shipments and follow their delivery progress, drivers can update assigned deliveries, and operations staff can manage shipments and drivers. Visitors can look up a shipment's public tracking status without signing in.
+A full-stack logistics platform for shipment management, driver assignment, delivery tracking, route visualization, and ETA estimation.
 
-This repository contains a React web client and a Node.js/Express API backed by MongoDB. Built as a full-stack portfolio project by Payal Kumari.
+Logistics Shipment Tracking System is a full-stack web application designed to help customers, drivers, and operations staff manage and monitor shipments throughout the delivery lifecycle.
 
-## Technology
+The system allows customers to create shipments and track their deliveries, drivers to manage assigned shipments and update delivery information, and operations staff to manage shipments, drivers, and delivery assignments.
 
-- **Backend:** Node.js, Express 5, Mongoose, MongoDB, JWT, bcryptjs
-- **Frontend:** React 19, Vite, React Router, Leaflet / React Leaflet
-- **External services:** Nominatim for shipment-creation geocoding; OSRM for map route geometry; OpenStreetMap for map tiles
-- **Tests:** Jest, Supertest, MongoDB Memory Server (backend); Vitest and React Testing Library (frontend)
+The platform also provides public shipment tracking without requiring users to sign in.
 
-## Features
+---
 
-- Customer signup, login, profile, and shipment creation
-- Role-specific customer, driver, and operations pages
-- JWT-protected API routes and role-based authorization
-- Customers see their own shipments; drivers see shipments assigned to them
-- Operations staff can view shipments, assign drivers, update shipment details, and manage drivers
-- Shipment status and location changes create tracking events
-- Public tracking shows shipment status, route progress, map, and event history without exposing customer or driver contact information
-- Shipment origin and destination are geocoded at creation; route geometry is fetched from OSRM by the map and falls back to a straight line if unavailable
-- Dedicated driver login page and navigation layout
-- Operations and drivers can choose stored route checkpoints; operations also has a custom-location option
-- Public and customer tracking refresh every five seconds, animate the vehicle marker, update event history without a page refresh, and stop polling after delivery
+# 🚨 Problem Statement
 
-## Requirements
+Logistics companies manage a large number of shipments, drivers, delivery routes, and status updates every day.
 
-- Node.js 20.19 or newer and npm
-- MongoDB running locally, or a MongoDB connection URI
-- Internet access for Nominatim geocoding, OSRM route geometry, and OpenStreetMap tiles (the app does not host these services)
+Traditional shipment tracking processes may require customers to contact support for delivery updates, while operations teams may need to manually coordinate drivers and monitor shipment progress.
 
-## Setup and run
+This can lead to:
 
-### 1. Configure MongoDB and backend environment
+- Delayed shipment updates
+- Limited visibility into delivery progress
+- Manual driver assignment
+- Difficulty monitoring active shipments
+- Inaccurate or delayed ETA information
+- Poor communication between customers, drivers, and operations teams
 
-Start MongoDB locally, or prepare a MongoDB URI for a database you can use. Create `backend/.env` locally; environment files are intentionally excluded from Git. Set at least `MONGO_URI` and a long, random `JWT_SECRET`.
+Our system addresses these challenges by providing a centralized digital platform for shipment creation, driver assignment, tracking, and delivery monitoring.
 
-PowerShell:
+The system provides:
 
-```powershell
-Set-Location backend
-@'
-MONGO_URI=your-mongodb-connection-string
-MONGO_DB_NAME=logisticsDB
-JWT_SECRET=replace-with-a-long-random-secret
-NODE_ENV=development
-CORS_ORIGIN=http://localhost:5173
-'@ | Set-Content .env
+✓ Customer registration and authentication  
+✓ Shipment creation and management  
+✓ Driver registration and approval  
+✓ Driver assignment  
+✓ Shipment status management  
+✓ Location-based shipment tracking  
+✓ Tracking event history  
+✓ Route visualization  
+✓ ETA estimation  
+✓ Public shipment tracking  
+✓ Role-based access control  
+✓ Secure JWT authentication  
+✓ Automatic tracking refresh  
+✓ Driver location and route management  
+
+---
+
+# 💡 Our Solution
+
+The proposed system follows a structured logistics shipment-tracking workflow:
+
+```text
+Customer
+    ↓
+Create Shipment
+    ↓
+Geocoding
+    ↓
+Route & ETA Calculation
+    ↓
+Shipment Created
+    ↓
+Driver Assignment
+    ↓
+Pickup
+    ↓
+Location / Status Updates
+    ↓
+Tracking Events
+    ↓
+Delivery
 ```
 
-Bash:
+---
 
-```bash
-cd backend
-cat > .env <<'EOF'
-MONGO_URI=your-mongodb-connection-string
-MONGO_DB_NAME=logisticsDB
-JWT_SECRET=replace-with-a-long-random-secret
-NODE_ENV=development
-CORS_ORIGIN=http://localhost:5173
-EOF
+# 🔄 Workflow Explanation
+
+## 1. Customer
+
+The customer registers and logs into the platform.
+
+The customer can create a shipment by providing the required shipment information, including origin and destination details.
+
+---
+
+## 2. Shipment Creation
+
+When a shipment is created, the backend validates the shipment information.
+
+The origin and destination locations are geocoded into latitude and longitude coordinates.
+
+These coordinates are later used for route visualization, distance calculation, driver eligibility, and ETA estimation.
+
+---
+
+## 3. Geocoding
+
+The system converts shipment origin and destination information into geographical coordinates.
+
+Nominatim is used for shipment-creation geocoding.
+
+```text
+Origin / Destination
+        ↓
+    Nominatim
+        ↓
+Latitude + Longitude
+        ↓
+Shipment Location Data
 ```
 
-Backend environment variables:
+---
 
-| Variable | Purpose |
-| --- | --- |
-| `PORT` | Backend HTTP port; defaults to 5000 |
-| `NODE_ENV` | Conventional runtime environment setting |
-| `MONGO_URI` | MongoDB connection URI; defaults to local MongoDB |
-| `MONGO_DB_NAME` | Database name; defaults to `logisticsDB` |
-| `JWT_SECRET` | Secret used to sign and verify JWTs |
-| `CORS_ORIGIN` | Allowed frontend origin; defaults to `http://localhost:5173` |
-| `DRIVER_ORIGIN_RADIUS_KM` | Maximum pickup distance for a driver without an active route |
-| `DRIVER_LOCATION_MAX_AGE_MINUTES` | Location freshness window for assignment |
-| `DRIVER_MAX_LOCATION_ACCURACY_METERS` | Maximum location accuracy accepted as precise |
-| `ETA_MIN_DAYS`, `ETA_KM_PER_DAY` | ETA calculation settings |
-| `ETA_UNASSIGNED_BUFFER_DAYS` | Handling time included while a shipment is unassigned |
-| `DELAY_THRESHOLD_HOURS` | ETA movement required before marking a shipment delayed |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Optional email delivery for password reset codes |
+## 4. Route & ETA Calculation
 
-### 2. Install backend dependencies
+The system attempts to obtain driving route geometry through OSRM.
 
-```bash
-npm install
+The route information is used for map visualization and distance-based ETA calculations.
+
+If routing information is unavailable, the system falls back to a geographical distance calculation.
+
+```text
+Origin + Destination
+          ↓
+     OSRM Routing
+          │
+     ┌────┴────┐
+     │         │
+ Available   Unavailable
+     │         │
+     ▼         ▼
+  Driving   Haversine
+  Route     Distance
+     │         │
+     └────┬────┘
+          ▼
+     ETA Calculation
 ```
 
-Customers and drivers can register through the application. A trusted administrator creates operations accounts with the `create-ops` utility. From the `backend` directory, set `OPS_EMAIL`, `OPS_PASSWORD`, and `OPS_NAME` in your shell or private environment, then run `npm run create-ops`. The same values can be supplied as command-line arguments:
+---
 
-```bash
-npm run create-ops -- --email <email> --password <password> --name <name>
+## 5. Driver Assignment
+
+Operations staff can view available drivers and assign an eligible driver to a shipment.
+
+Driver eligibility considers information such as:
+
+- Driver approval status
+- Driver availability
+- Current location
+- Location freshness
+- Location accuracy
+- Distance from the shipment pickup location
+- Existing active shipments
+
+---
+
+## 6. Shipment Tracking
+
+After a driver is assigned, the driver can update shipment status and location.
+
+Important changes are recorded as tracking events.
+
+```text
+Driver
+   ↓
+Status / Location Update
+   ↓
+Backend Validation
+   ↓
+Shipment Updated
+   ↓
+Tracking Event Created
+   ↓
+Customer Tracking Updated
 ```
 
-The utility refuses duplicate email addresses and hashes passwords using the same bcrypt settings as signup. It never prints the password. Do not commit credentials or place them in shared command history.
+---
 
-PowerShell example with a hidden password prompt:
+## 7. Customer Tracking
 
-```powershell
-$securePassword = Read-Host "Operations password" -AsSecureString
-$env:OPS_EMAIL = "ops@example.com"
-$env:OPS_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
-$env:OPS_NAME = "Operations"
-npm run create-ops
-Remove-Item Env:OPS_EMAIL, Env:OPS_PASSWORD, Env:OPS_NAME
+Customers can view their own shipments and monitor their delivery progress.
+
+The tracking interface provides information such as:
+
+- Shipment status
+- Current shipment location
+- Route progress
+- Estimated delivery
+- Tracking event history
+- Map visualization
+
+---
+
+## 8. Public Tracking
+
+Users can track shipments using a tracking number without logging into the application.
+
+The public tracking interface provides safe shipment information without exposing sensitive customer or driver contact information.
+
+---
+
+## 9. Delivery
+
+Once the shipment reaches its destination, the shipment status is updated to the appropriate delivered state.
+
+The tracking interface stops polling after delivery.
+
+---
+
+# 🏗️ System Architecture
+
+The system is divided into three major layers:
+
+```text
+┌──────────────────────────────────────┐
+│              FRONTEND                │
+│        React Web Application         │
+│                                      │
+│ Customer • Driver • Operations       │
+│ Tracking • Maps • Dashboards         │
+└──────────────────┬───────────────────┘
+                   │
+                   │ REST API
+                   ▼
+┌──────────────────────────────────────┐
+│               BACKEND                │
+│         Node.js + Express API        │
+│                                      │
+│ Authentication                       │
+│ Authorization                        │
+│ Shipment Management                  │
+│ Driver Management                    │
+│ Driver Assignment                    │
+│ Tracking                             │
+│ ETA Calculation                      │
+│ Route Eligibility                    │
+└──────────────────┬───────────────────┘
+                   │
+                   │ Mongoose
+                   ▼
+┌──────────────────────────────────────┐
+│              DATABASE                │
+│                MongoDB               │
+│                                      │
+│ Users                                │
+│ Shipments                            │
+│ Drivers                              │
+│ Tracking Events                      │
+└──────────────────────────────────────┘
 ```
 
-Bash equivalent:
+The application also integrates with external mapping and routing services:
 
-```bash
-read -r -p 'Operations email: ' OPS_EMAIL
-read -r -s -p 'Operations password: ' OPS_PASSWORD; echo
-read -r -p 'Operations name: ' OPS_NAME
-export OPS_EMAIL OPS_PASSWORD OPS_NAME
-npm run create-ops
-unset OPS_EMAIL OPS_PASSWORD OPS_NAME
+```text
+                 ShipTrack Backend
+                       │
+          ┌────────────┼────────────┐
+          │            │            │
+          ▼            ▼            ▼
+      Nominatim       OSRM      OpenStreetMap
+     Geocoding       Routing       Map Tiles
 ```
 
-### 3. Configure and install the frontend
+---
 
-In a separate terminal, create `frontend/.env` locally and install dependencies.
+# 🖥️ Frontend
 
-PowerShell:
+The frontend provides the web-based interface through which customers, drivers, and operations staff interact with the system.
 
-```powershell
-Set-Location frontend
-@'
-VITE_API_BASE_URL=http://localhost:5000/api
-'@ | Set-Content .env
-npm install
+The frontend is built using:
+
+- React 19
+- Vite
+- React Router
+- Leaflet
+- React Leaflet
+- JavaScript
+- HTML5
+- CSS3
+
+The frontend follows a component-based architecture and provides separate interfaces for different user roles.
+
+---
+
+# 📂 Frontend Structure
+
+```text
+frontend/
+│
+├── package.json
+├── vite.config.js
+├── index.html
+├── .env.example
+│
+└── src/
+    │
+    ├── main.jsx
+    ├── App.jsx
+    │
+    ├── api/
+    │
+    ├── components/
+    │
+    ├── pages/
+    │
+    ├── routes/
+    │
+    ├── services/
+    │
+    ├── utils/
+    │
+    └── styles/
 ```
 
-Bash:
+The exact frontend structure may evolve as the application is developed further.
 
-```bash
-cd frontend
-cat > .env <<'EOF'
-VITE_API_BASE_URL=http://localhost:5000/api
-EOF
-npm install
+---
+
+# 📂 Frontend Components
+
+The frontend is organized into reusable components, API communication modules, services, routes, and role-specific pages.
+
+## `src/api/`
+
+Contains the API communication layer used by the frontend to communicate with backend REST APIs.
+
+```text
+api/
 ```
 
-`VITE_API_BASE_URL` defaults to `http://localhost:5000/api`; change it if the backend uses another address.
+The API layer handles HTTP requests between the React frontend and Express backend.
 
-### 4. Start the applications
+---
 
-Run each process in its own terminal.
+# 🧭 Routing
 
-```bash
-# Terminal 1
-cd backend
-npm run dev
+React Router is used to manage navigation between different parts of the application.
 
-# Terminal 2
-cd frontend
-npm run dev
+Protected routes restrict access to authenticated users and role-specific functionality.
+
+The major user flows include:
+
+```text
+Customer
+    ↓
+Customer Dashboard
+    ↓
+Shipments
+    ↓
+Tracking
 ```
 
-Open the frontend URL printed by Vite (normally http://localhost:5173). The backend health response is at http://localhost:5000/; API routes are under http://localhost:5000/api.
+```text
+Driver
+    ↓
+Driver Dashboard
+    ↓
+Assigned Shipments
+    ↓
+Status / Location Updates
+```
 
-- Customers sign in at `/`
-- Drivers sign in at `/driver-login` and can apply at `/driver-signup`
-- Operations staff sign in at `/operations-login`
+```text
+Operations
+    ↓
+Operations Dashboard
+    ↓
+Shipments / Drivers
+    ↓
+Assignment / Management
+```
 
-Operations must approve a driver application before the driver becomes available for shipment assignment.
+---
 
-### Password reset email
+# 👤 Customer Module
 
-Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` in the local backend environment to enable customer and driver reset emails. In development only, if SMTP is not configured, the OTP is printed to the backend console.
+The Customer module allows customers to manage their shipments and track deliveries.
 
-## API endpoints
+Customers can:
 
-All responses use JSON. Authenticated requests require `Authorization: Bearer <token>`. Customer, driver, and operations shipment visibility is role-scoped by the API.
+- Register
+- Login
+- View their profile
+- Create shipments
+- View their own shipments
+- Track shipment progress
+- View shipment status
+- View tracking events
+- View estimated delivery information
+
+### Customer Workflow
+
+```text
+Customer
+    ↓
+Register / Login
+    ↓
+Create Shipment
+    ↓
+View Shipment
+    ↓
+Track Delivery
+    ↓
+Monitor Status / ETA
+```
+
+---
+
+# 🚚 Driver Module
+
+The Driver module allows drivers to manage their assigned deliveries.
+
+Drivers can:
+
+- Register as a driver
+- Submit a driver application
+- Login through the driver interface
+- View assigned shipments
+- Update shipment status
+- Update shipment location
+- View route checkpoints
+- Manage delivery progress
+
+Driver applications must be approved by operations before the driver becomes available for shipment assignment.
+
+---
+
+# 🛠️ Operations Module
+
+The Operations module provides centralized shipment and driver management.
+
+Operations staff can:
+
+- View shipments
+- Update shipment details
+- Assign drivers
+- View driver applications
+- Approve drivers
+- Reject drivers
+- View drivers
+- Update driver information
+- Delete drivers
+- Monitor shipment progress
+
+The operations team controls important parts of the logistics workflow.
+
+---
+
+# ⚙️ Backend
+
+The backend provides the core business logic and REST APIs required by the frontend.
+
+The backend is built using:
+
+- Node.js
+- Express 5
+- Mongoose
+- MongoDB
+- JWT
+- bcryptjs
+
+The backend is responsible for:
+
+Authentication  
+Authorization  
+Customer management  
+Driver management  
+Shipment management  
+Driver assignment  
+Tracking  
+Tracking event generation  
+Geocoding  
+Route processing  
+ETA calculation  
+Driver eligibility  
+Password reset  
+Database communication  
+
+---
+
+# 📂 Backend Structure
+
+```text
+backend/
+│
+├── package.json
+├── .env.example
+│
+├── src/
+│   │
+│   ├── server.js
+│   │
+│   ├── controllers/
+│   │   ├── shipmentController.js
+│   │   ├── driverController.js
+│   │   └── trackingController.js
+│   │
+│   ├── models/
+│   │   ├── User.js
+│   │   ├── Shipment.js
+│   │   ├── Driver.js
+│   │   └── TrackingEvent.js
+│   │
+│   ├── routes/
+│   │
+│   ├── middleware/
+│   │   ├── auth.js
+│   │   └── requireRole.js
+│   │
+│   ├── services/
+│   │   ├── eta.js
+│   │   ├── geocoding.js
+│   │   ├── checkpoints.js
+│   │   ├── routeEligibility.js
+│   │   ├── shipmentStatus.js
+│   │   └── driverAvailability.js
+│   │
+│   └── utils/
+│
+└── tests/
+```
+
+The structure represents the major backend responsibilities of the application.
+
+---
+
+# 🔌 Backend API Layer
+
+The backend exposes REST APIs through which the frontend communicates with the application.
+
+The major API workflow is:
+
+```text
+Authentication
+      ↓
+Users
+      ↓
+Shipments
+      ↓
+Drivers
+      ↓
+Driver Assignment
+      ↓
+Tracking
+      ↓
+Tracking Events
+      ↓
+Route / ETA Services
+```
+
+Authenticated requests use JWT bearer authentication.
+
+---
+
+# 🔐 Authentication & Authorization
+
+ShipTrack uses JWT-based authentication and role-based authorization.
+
+```text
+                    Login
+                      │
+                      ▼
+             Authentication
+                      │
+                      ▼
+                  JWT Token
+                      │
+                      ▼
+               Role Validation
+                      │
+        ┌─────────────┼─────────────┐
+        │             │             │
+        ▼             ▼             ▼
+    Customer        Driver      Operations
+        │             │             │
+        ▼             ▼             ▼
+ Own Shipments    Assigned     Full Shipment
+                  Shipments     Management
+```
+
+Each role receives access only to the functionality required for its responsibilities.
+
+---
+
+# 🗄️ Database
+
+MongoDB is used as the primary database.
+
+Mongoose is used as the Object Data Modeling layer between the Node.js backend and MongoDB.
+
+The database stores information required for:
+
+- User authentication
+- Customer information
+- Driver information
+- Shipment management
+- Driver assignment
+- Shipment tracking
+- Tracking event history
+
+---
+
+# 📊 Main Database Entities
+
+```text
+┌─────────────────┐
+│      Users      │
+└────────┬────────┘
+         │
+         ├──────────────────┐
+         │                  │
+         ▼                  ▼
+┌─────────────────┐  ┌─────────────────┐
+│    Shipments    │  │     Drivers     │
+└────────┬────────┘  └────────┬────────┘
+         │                    │
+         │                    │
+         └─────────┬──────────┘
+                   ▼
+         ┌───────────────────┐
+         │ Tracking Events   │
+         └───────────────────┘
+```
+
+### Main Entities
+
+| Entity | Purpose |
+|---|---|
+| Users | Stores user authentication and role information |
+| Shipments | Stores shipment and delivery information |
+| Drivers | Stores driver information, approval and availability |
+| Tracking Events | Stores shipment status/location history |
+
+---
+
+# 📦 Shipment Management
+
+The shipment module manages the shipment lifecycle.
+
+A shipment can contain information such as:
+
+- Tracking number
+- Origin
+- Destination
+- Origin coordinates
+- Destination coordinates
+- Shipment status
+- Assigned driver
+- Estimated delivery
+- Tracking events
+- Current location
+
+The general shipment lifecycle is:
+
+```text
+Shipment Created
+       ↓
+Driver Unassigned
+       ↓
+Driver Assigned
+       ↓
+Picked Up
+       ↓
+In Transit
+       ↓
+Out for Delivery
+       ↓
+Delivered
+```
+
+---
+
+# 📍 Geocoding Service
+
+The application uses Nominatim to convert shipment locations into geographic coordinates.
+
+```text
+Location
+    ↓
+Nominatim
+    ↓
+Latitude + Longitude
+    ↓
+Shipment
+```
+
+The coordinates are then used for:
+
+- Map visualization
+- Route processing
+- Distance calculation
+- Driver eligibility
+- ETA estimation
+
+---
+
+# 🗺️ Route & Map Integration
+
+ShipTrack integrates with external mapping services.
+
+### OpenStreetMap
+
+OpenStreetMap provides map tile information used for map visualization.
+
+### Nominatim
+
+Nominatim is used for geocoding shipment origin and destination.
+
+### OSRM
+
+OSRM is used to obtain driving route geometry.
+
+The overall route workflow is:
+
+```text
+Origin
+   │
+   ▼
+Destination
+   │
+   ▼
+OSRM Routing
+   │
+   ├─────────────────┐
+   │                 │
+ Available        Unavailable
+   │                 │
+   ▼                 ▼
+Driving Route     Fallback
+   │              Distance
+   │                 │
+   └────────┬────────┘
+            ▼
+       Route / ETA
+```
+
+If OSRM route geometry is unavailable, the application can fall back to a straight-line representation for map visualization.
+
+---
+
+# 📐 Distance Calculation
+
+The system uses geographical coordinates for distance-related calculations.
+
+The Haversine formula is used when an approximate geographical distance is required.
+
+The basic workflow is:
+
+```text
+Latitude / Longitude
+          ↓
+Haversine Formula
+          ↓
+Approximate Distance
+          ↓
+ETA / Driver Eligibility
+```
+
+The Haversine distance represents the approximate great-circle distance between two geographical coordinates.
+
+---
+
+# ⏱️ ETA Calculation
+
+The system provides an estimated delivery time based on shipment distance and configurable ETA parameters.
+
+The system attempts to use routing information and can use a distance-based fallback when routing information is unavailable.
+
+```text
+Origin + Destination
+          ↓
+Route / Distance
+          ↓
+ETA Calculation
+          ↓
+Estimated Delivery
+```
+
+ETA-related configuration can include:
+
+- Minimum ETA days
+- Distance per day
+- Unassigned shipment buffer
+- Delay threshold
+
+These parameters can be configured through environment variables.
+
+---
+
+# 🚚 Driver Eligibility & Assignment
+
+Operations staff can assign drivers to shipments.
+
+The system evaluates driver information before assignment.
+
+```text
+Driver
+  │
+  ├── Approved?
+  │
+  ├── Available?
+  │
+  ├── Active Shipment?
+  │
+  ├── Location Fresh?
+  │
+  ├── Location Accurate?
+  │
+  └── Within Pickup Radius?
+          │
+          ▼
+      Eligible Driver
+```
+
+Important configuration parameters include:
+
+- `DRIVER_ORIGIN_RADIUS_KM`
+- `DRIVER_LOCATION_MAX_AGE_MINUTES`
+- `DRIVER_MAX_LOCATION_ACCURACY_METERS`
+
+This helps prevent assignment decisions based on stale or inaccurate driver-location information.
+
+---
+
+# 📍 Tracking System
+
+The tracking system records shipment status and location changes.
+
+When a driver or operations user updates shipment tracking information, the backend can create a tracking event when the relevant information changes.
+
+```text
+Driver / Operations Update
+          ↓
+Status / Location
+          ↓
+Backend Validation
+          ↓
+Shipment Updated
+          ↓
+Tracking Event Created
+          ↓
+Customer Tracking Updated
+```
+
+Tracking events provide a historical record of shipment progress.
+
+---
+
+# 🌐 Public Tracking
+
+ShipTrack provides public shipment tracking without requiring authentication.
+
+Users can enter a shipment tracking number to view safe tracking information.
+
+```text
+Tracking Number
+       ↓
+Public Tracking API
+       ↓
+Shipment Status
+       ↓
+Current Location
+       ↓
+Route Progress
+       ↓
+ETA
+       ↓
+Tracking Event History
+```
+
+The public tracking response intentionally avoids exposing:
+
+- Customer contact information
+- Driver contact information
+- Internal database record IDs
+
+This provides useful tracking information while limiting sensitive data exposure.
+
+---
+
+# 🔄 Real-Time Tracking Experience
+
+The application provides a near-real-time tracking experience through periodic polling.
+
+Public and customer tracking pages refresh tracking information approximately every five seconds.
+
+```text
+Tracking Page
+      │
+      ▼
+Request Tracking Data
+      │
+      ▼
+Update Status / Map
+      │
+      ▼
+Update Vehicle Marker
+      │
+      ▼
+Wait 5 Seconds
+      │
+      ▼
+Request Again
+      │
+      ▼
+Continue Until Delivery
+```
+
+The vehicle marker is animated and tracking events can be updated without requiring a complete page refresh.
+
+Polling stops after delivery.
+
+---
+
+# 📡 Frontend–Backend Communication
+
+The frontend communicates with the backend using REST APIs.
+
+```text
+┌─────────────────────┐
+│      React UI       │
+└──────────┬──────────┘
+           │
+           │ HTTP / REST API
+           ▼
+┌─────────────────────┐
+│   Node + Express    │
+│       Backend       │
+└──────────┬──────────┘
+           │
+           │ Mongoose
+           ▼
+┌─────────────────────┐
+│      MongoDB        │
+│      Database       │
+└─────────────────────┘
+```
+
+The frontend uses the backend API for:
+
+- Authentication
+- Shipment creation
+- Shipment retrieval
+- Driver management
+- Driver assignment
+- Tracking
+- Tracking events
+- User information
+
+---
+
+# 📊 Dashboard Overview
+
+The application provides role-specific interfaces.
+
+## Customer Dashboard
+
+Provides:
+
+- Customer profile
+- Shipment overview
+- Shipment creation
+- Shipment status
+- Tracking information
+- ETA
+- Tracking events
+
+## Driver Dashboard
+
+Provides:
+
+- Driver information
+- Assigned shipments
+- Shipment status
+- Current location
+- Route checkpoints
+- Delivery progress
+
+## Operations Dashboard
+
+Provides:
+
+- Shipment management
+- Driver management
+- Driver applications
+- Driver approval/rejection
+- Driver assignment
+- Shipment status management
+- Shipment monitoring
+
+---
+
+# 🔑 API Endpoints
+
+The major API endpoints include:
 
 | Method | Endpoint | Access | Purpose |
-| --- | --- | --- | --- |
-| POST | `/api/auth/register` | Public | Register a customer |
-| POST | `/api/auth/login` | Public | Log in and receive a JWT |
-| GET | `/api/auth/me` | Authenticated | Get the current user's profile |
-| POST | `/api/auth/forgot-password` | Public | Request a role-scoped customer or driver OTP |
-| POST | `/api/auth/verify-otp` | Public | Verify the 6-digit reset code |
-| POST | `/api/auth/reset-password` | Public | Set a new password with a one-use reset token |
-| POST | `/api/shipments` | Customer, operations | Create a shipment |
-| GET | `/api/shipments` | Authenticated | List shipments visible to the role |
-| GET | `/api/shipments/:id` | Authenticated | Get a visible shipment by ID or tracking identifier |
-| GET | `/api/shipments/:id/checkpoints` | Shipment owner, assigned driver, or operations | Generate once and retrieve the route's stored checkpoints |
-| PUT | `/api/shipments/:id` | Operations | Update shipment fields, including coordinates |
-| PUT | `/api/shipments/:id/assign` | Operations | Assign a driver |
-| DELETE | `/api/shipments/:id` | Operations | Delete a shipment |
-| GET | `/api/tracking/public/:trackingNumber` | Public; 120 requests/minute/IP | Get safe public tracking details and event history |
-| GET | `/api/tracking/:trackingNumber` | Authenticated, shipment access required | Get tracking details |
-| GET | `/api/tracking/:trackingNumber/events` | Authenticated, shipment access required | Get tracking events, newest first |
-| PUT | `/api/tracking/:trackingNumber/status` | Assigned driver or operations | Update status/location and record a tracking event when changed |
-| POST | `/api/drivers` | Operations | Create a driver |
-| POST | `/api/drivers/signup` | Public | Submit a pending driver application |
-| GET | `/api/drivers/pending` | Operations | List driver applications awaiting review |
-| POST | `/api/drivers/:id/approve` | Operations | Approve a pending driver |
-| POST | `/api/drivers/:id/reject` | Operations | Reject a pending driver |
+|---|---|---|---|
+| POST | `/api/auth/register` | Public | Register customer |
+| POST | `/api/auth/login` | Public | Login and receive JWT |
+| GET | `/api/auth/me` | Authenticated | Get current user |
+| POST | `/api/auth/forgot-password` | Public | Request password reset |
+| POST | `/api/auth/verify-otp` | Public | Verify OTP |
+| POST | `/api/auth/reset-password` | Public | Reset password |
+| POST | `/api/shipments` | Customer / Operations | Create shipment |
+| GET | `/api/shipments` | Authenticated | List visible shipments |
+| GET | `/api/shipments/:id` | Authenticated | Get shipment |
+| PUT | `/api/shipments/:id` | Operations | Update shipment |
+| PUT | `/api/shipments/:id/assign` | Operations | Assign driver |
+| DELETE | `/api/shipments/:id` | Operations | Delete shipment |
+| GET | `/api/tracking/public/:trackingNumber` | Public | Public tracking |
+| GET | `/api/tracking/:trackingNumber` | Authenticated | Get tracking |
+| GET | `/api/tracking/:trackingNumber/events` | Authenticated | Get tracking events |
+| PUT | `/api/tracking/:trackingNumber/status` | Driver / Operations | Update tracking |
+| POST | `/api/drivers/signup` | Public | Driver application |
+| GET | `/api/drivers/pending` | Operations | View pending drivers |
+| POST | `/api/drivers/:id/approve` | Operations | Approve driver |
+| POST | `/api/drivers/:id/reject` | Operations | Reject driver |
 | GET | `/api/drivers` | Operations | List drivers |
-| GET | `/api/drivers/:id` | Operations | Get a driver |
-| PUT | `/api/drivers/:id` | Operations | Update a driver |
-| DELETE | `/api/drivers/:id` | Operations | Delete a driver |
+| PUT | `/api/drivers/:id` | Operations | Update driver |
+| DELETE | `/api/drivers/:id` | Operations | Delete driver |
 
-The public tracking response is intentionally limited to the tracking number, status, origin/destination and their coordinates, current location coordinates, estimated delivery, and event status/timestamps/location coordinates. It omits customer and driver contact details and internal record IDs.
+All authenticated requests require:
 
-## Tests and build
+```text
+Authorization: Bearer <JWT_TOKEN>
+```
 
-Run backend tests (they start an isolated in-memory MongoDB):
+---
+
+# 🔐 Security Considerations
+
+The application incorporates security-focused design principles such as:
+
+- JWT authentication
+- Password hashing using bcryptjs
+- Role-based authorization
+- Protected API routes
+- Protected frontend routes
+- Role-scoped shipment visibility
+- Backend authorization checks
+- CORS configuration
+- Environment-based configuration
+- Public tracking data minimization
+- Rate limiting for public tracking
+
+Sensitive configuration values such as database credentials and JWT secrets should be stored in environment variables and must not be committed to the repository.
+
+---
+
+# 🧪 Testing
+
+The project includes automated testing for backend and frontend components.
+
+## Backend
+
+Backend testing uses:
+
+- Jest
+- Supertest
+- MongoDB Memory Server
+
+Example:
 
 ```bash
 cd backend
@@ -215,7 +1071,16 @@ npm run lint
 npm run build
 ```
 
-Run frontend tests, lint, and production build:
+The backend tests can use an isolated in-memory MongoDB environment.
+
+## Frontend
+
+Frontend testing uses:
+
+- Vitest
+- React Testing Library
+
+Example:
 
 ```bash
 cd frontend
@@ -224,4 +1089,436 @@ npm run lint
 npm run build
 ```
 
-The backend build command performs Node syntax checks (the API runs directly on Node and does not need a bundling step). The first backend test run may download the MongoDB Memory Server binary.
+Testing covers important application functionality including API behavior, authentication, shipment operations, tracking, and frontend components.
+
+---
+
+# 🎯 Project Objectives
+
+The primary objectives of this project are to:
+
+- Digitize shipment management
+- Provide transparent shipment tracking
+- Reduce dependence on manual status updates
+- Allow customers to monitor deliveries
+- Help operations teams manage shipments efficiently
+- Enable structured driver assignment
+- Maintain shipment tracking history
+- Provide route visualization
+- Estimate delivery times
+- Provide public shipment tracking
+- Implement role-based access control
+- Provide a scalable foundation for future logistics intelligence
+
+The system is designed to provide a centralized platform connecting customers, drivers, and logistics operations.
+
+---
+
+# 📈 Current System Capabilities
+
+The current implementation focuses on the core logistics workflow, including:
+
+- Customer authentication
+- Driver registration
+- Driver approval
+- Operations authentication
+- Shipment creation
+- Shipment management
+- Driver assignment
+- Shipment status updates
+- Driver location updates
+- Tracking event generation
+- Public shipment tracking
+- Customer shipment tracking
+- Route visualization
+- Geocoding
+- ETA estimation
+- Driver eligibility
+- Password reset
+- Role-based authorization
+- REST API integration
+- MongoDB database integration
+
+---
+
+# 🔮 Future Enhancements
+
+The current system provides a strong foundation for adding more advanced logistics intelligence.
+
+Potential future improvements include:
+
+### 🤖 Machine-Learning-Based ETA Prediction
+
+A machine learning model can be introduced to predict delivery time using historical shipment data.
+
+Potential features could include:
+
+- Distance
+- Route
+- Traffic conditions
+- Shipment type
+- Time of day
+- Day of week
+- Driver history
+- Historical delivery duration
+- Weather conditions
+- Number of route checkpoints
+
+The future workflow could be:
+
+```text
+Historical Shipment Data
+          ↓
+Data Cleaning & Feature Engineering
+          ↓
+ML Model Training
+          ↓
+ETA Prediction Model
+          ↓
+New Shipment
+          ↓
+Predicted Delivery Time
+```
+
+The ML model would eventually complement or replace the current rule-based ETA estimation once sufficient historical data is available.
+
+---
+
+### 📊 Delivery Delay Prediction
+
+A machine learning model could predict whether a shipment is likely to be delayed.
+
+```text
+Shipment Data
+      ↓
+Route Data
+      ↓
+Driver Data
+      ↓
+Historical Delivery Data
+      ↓
+ML Model
+      ↓
+Delay Probability
+      ↓
+Early Warning
+```
+
+This could allow operations teams to identify potentially delayed shipments before the expected delivery date.
+
+---
+
+### 🧠 Intelligent Driver Assignment
+
+Future versions could use historical delivery performance and geographical information to recommend suitable drivers.
+
+Potential factors:
+
+- Driver location
+- Distance from pickup
+- Current workload
+- Historical delivery time
+- Route familiarity
+- Availability
+- Delivery success rate
+
+```text
+Shipment
+    +
+Available Drivers
+    ↓
+Feature Analysis
+    ↓
+Recommendation Model
+    ↓
+Best-Suited Driver
+```
+
+---
+
+### 🗺️ Route Optimization
+
+The system could be extended to optimize routes for drivers handling multiple shipments.
+
+Potential objectives include:
+
+- Reducing travel distance
+- Reducing delivery time
+- Minimizing fuel consumption
+- Improving delivery sequence
+- Handling multiple destinations
+
+---
+
+### 🔔 Intelligent Delivery Notifications
+
+Future versions could provide automated notifications for:
+
+- Shipment pickup
+- Shipment in transit
+- Shipment approaching destination
+- Delivery delay
+- Shipment delivered
+
+---
+
+### 📊 Advanced Logistics Analytics
+
+Future dashboards could provide:
+
+- Average delivery time
+- On-time delivery rate
+- Driver performance
+- Shipment volume
+- Delay rate
+- Average distance travelled
+- Regional delivery statistics
+- Monthly logistics trends
+
+---
+
+### 🧠 Predictive Logistics
+
+The long-term goal could be to transform ShipTrack from a tracking platform into a predictive logistics platform.
+
+```text
+                  SHIPTRACK
+                      │
+        ┌─────────────┼─────────────┐
+        │             │             │
+        ▼             ▼             ▼
+   Tracking       Analytics     Prediction
+        │             │             │
+        ▼             ▼             ▼
+   Current        Historical       Future
+   Status           Data          Insights
+                                      │
+                         ┌────────────┼────────────┐
+                         │            │            │
+                         ▼            ▼            ▼
+                       ETA          Delay       Driver
+                    Prediction    Prediction   Recommendation
+```
+
+---
+
+# 🛠️ Technology Stack
+
+## Frontend
+
+- React 19
+- Vite
+- JavaScript
+- React Router
+- Leaflet
+- React Leaflet
+- HTML5
+- CSS3
+
+## Backend
+
+- Node.js
+- Express 5
+- REST APIs
+- JWT
+- bcryptjs
+
+## Database
+
+- MongoDB
+- Mongoose
+
+## External Services
+
+- Nominatim — Geocoding
+- OSRM — Route geometry
+- OpenStreetMap — Map tiles
+
+## Testing
+
+- Jest
+- Supertest
+- MongoDB Memory Server
+- Vitest
+- React Testing Library
+
+---
+
+# 📡 External Service Integration
+
+ShipTrack uses external services for geographical and routing functionality.
+
+```text
+                    ShipTrack
+                       │
+          ┌────────────┼────────────┐
+          │            │            │
+          ▼            ▼            ▼
+      Nominatim       OSRM      OpenStreetMap
+          │            │            │
+      Geocoding      Routing      Map Tiles
+          │            │            │
+          └────────────┼────────────┘
+                       ▼
+                 Tracking UI
+```
+
+The application does not host these external services itself.
+
+Internet access is therefore required for geocoding, route geometry, and map tiles.
+
+---
+
+# 📌 Project Status
+
+🚧 **MVP / Academic / Portfolio Project**
+
+The current implementation focuses on demonstrating the core workflow of a Logistics Shipment Tracking System, including:
+
+- Customer management
+- Driver management
+- Operations management
+- Shipment creation
+- Driver assignment
+- Shipment tracking
+- Tracking event history
+- Public tracking
+- Route visualization
+- ETA estimation
+- Geocoding
+- Role-based authorization
+- REST APIs
+- MongoDB integration
+
+Future development can extend the platform with machine-learning-based ETA prediction, delay prediction, route optimization, advanced analytics, and intelligent driver assignment.
+
+---
+
+# 🎓 Project Use Case
+
+This project demonstrates how modern full-stack development, REST APIs, database systems, authentication, geographical services, route processing, and real-time tracking concepts can be combined to build a logistics management platform.
+
+The system provides a foundation that can be further extended into a predictive logistics platform using historical shipment data and machine learning.
+
+---
+
+# 🏆 Key Benefits
+
+| Benefit | Description |
+|---|---|
+| 📦 Shipment Management | Provides centralized shipment creation and management |
+| 📍 Shipment Tracking | Allows customers to monitor shipment progress |
+| 🚚 Driver Management | Allows operations teams to manage and assign drivers |
+| 🗺️ Route Visualization | Displays shipment routes and geographical information |
+| ⏱️ ETA Estimation | Provides estimated delivery information |
+| 🌐 Public Tracking | Allows tracking without requiring login |
+| 🔐 Role-Based Access | Restricts functionality based on user roles |
+| 📊 Tracking History | Maintains shipment status and event history |
+| ⚙️ Centralized Operations | Helps operations teams manage logistics workflows |
+| 📈 Extensible Architecture | Provides a foundation for future analytics and ML capabilities |
+
+---
+
+# 🛠️ Complete Project Structure
+
+```text
+ShipTrack-Logistics/
+│
+├── backend/
+│   │
+│   ├── package.json
+│   ├── .env.example
+│   │
+│   ├── src/
+│   │   ├── server.js
+│   │   │
+│   │   ├── controllers/
+│   │   │   ├── shipmentController.js
+│   │   │   ├── driverController.js
+│   │   │   └── trackingController.js
+│   │   │
+│   │   ├── models/
+│   │   │   ├── User.js
+│   │   │   ├── Shipment.js
+│   │   │   ├── Driver.js
+│   │   │   └── TrackingEvent.js
+│   │   │
+│   │   ├── routes/
+│   │   │
+│   │   ├── middleware/
+│   │   │   ├── auth.js
+│   │   │   └── requireRole.js
+│   │   │
+│   │   ├── services/
+│   │   │   ├── eta.js
+│   │   │   ├── geocoding.js
+│   │   │   ├── checkpoints.js
+│   │   │   ├── routeEligibility.js
+│   │   │   ├── shipmentStatus.js
+│   │   │   └── driverAvailability.js
+│   │   │
+│   │   └── utils/
+│   │
+│   └── tests/
+│
+├── frontend/
+│   │
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── index.html
+│   ├── .env.example
+│   │
+│   └── src/
+│       ├── main.jsx
+│       ├── App.jsx
+│       │
+│       ├── api/
+│       ├── components/
+│       ├── pages/
+│       ├── routes/
+│       ├── services/
+│       ├── utils/
+│       └── styles/
+│
+├── shared/
+│
+├── start-dev.bat
+├── start-dev.sh
+├── .gitignore
+└── README.md
+```
+
+---
+
+# 🚀 Future Vision
+
+ShipTrack is designed as a foundation for a more intelligent logistics management platform.
+
+The future system can combine:
+
+```text
+Shipment Tracking
+       +
+Historical Data
+       +
+Geographical Data
+       +
+Driver Performance
+       +
+Route Information
+       +
+Machine Learning
+       ↓
+Predictive Logistics
+```
+
+This could enable:
+
+- More accurate ETA prediction
+- Early delay detection
+- Intelligent driver recommendations
+- Route optimization
+- Delivery performance analytics
+- Predictive operational insights
+
+The long-term objective is to move from simply **tracking where a shipment is** to helping logistics teams **predict what is likely to happen next and make better operational decisions**.
